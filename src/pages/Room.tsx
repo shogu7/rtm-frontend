@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSocket } from '../hooks/useSocket';
+import { BackButton } from '../components/shared/BackButton';
 
 export const Room = () => {
     const [searchParams] = useSearchParams();
-    // get roomId and userId from URL params
     const roomId = searchParams.get('roomId');
     const userId = searchParams.get('userId');
 
-    // avoid different joins on re-renders
     const { players, joinRoom, startRound, endRound } = useSocket('http://localhost:3000');
     const hasJoinedRef = useRef(false);
 
@@ -40,37 +39,149 @@ export const Room = () => {
 
     // if missing params (romId or userId), then show error
     if (!roomId || !userId) {
-        return <div>URL invalide : il faut <code>roomId</code> et <code>userId</code> dans l’URL</div>;
+        return (
+            <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-8">
+                <div className="bg-red-900/30 border border-red-500/50 p-6 rounded-xl">
+                    <p className="text-red-300 font-medium">
+                        ⚠️ URL invalide : il faut <code className="bg-slate-900 px-2 py-1 rounded">roomId</code> et <code className="bg-slate-900 px-2 py-1 rounded">userId</code> dans l'URL
+                    </p>
+                </div>
+            </div>
+        );
     }
 
+    const isHost = userId === hostUserId;
+
     return (
-        <div style={{ padding: '2rem', fontFamily: 'sans-serif' }}>
-            <h1>Room : {roomId}</h1>
+        <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-8">
+            <div className="max-w-4xl mx-auto">
+                {/* Back Button */}
+                <div className="mb-8">
+                    <BackButton label="Retour" className="text-slate-400 hover:text-white transition-colors" />
+                </div>
 
-            {/* Display host and room code */}
-            {hostUserId && <p>Hôte : <strong>{hostUserId}</strong></p>}
-            {roomCode && (
-                <p>Code de la room : <strong>{roomCode}</strong></p>
-            )}
+                {/* Header Section */}
+                <div className="text-center mb-12">
+                    <h1 className="text-5xl font-bold text-white mb-4 tracking-tight">
+                        Room en attente
+                    </h1>
+                    {roomCode && (
+                        <div className="inline-block bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-2xl px-8 py-4">
+                            <p className="text-slate-400 text-sm mb-1">Code de la room</p>
+                            <p className="text-4xl font-bold text-white tracking-widest">{roomCode}</p>
+                        </div>
+                    )}
+                </div>
 
-            {/* Display players */}
-            <h2>Joueurs dans la room :</h2>
-            <ul>
-                {players.map((p) => {
-                    const id = typeof p === 'string' ? p : p.userId;
-                    // return list of players
-                    return (
-                        <li key={id} style={{ marginBottom: 6 }}>
-                            {id}
-                        </li>
-                    );
-                })}
-            </ul>
-            <div style={{ marginTop: '1rem' }}>
-                <button onClick={() => startRound(roomId)} style={{ marginRight: '1rem' }}>
-                    Start Round
-                </button>
-                <button onClick={() => endRound(roomId)}>End Round</button>
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    {/* Players List */}
+                    <div className="lg:col-span-2 bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-3xl p-8">
+                        <h2 className="text-2xl font-semibold text-white mb-6">
+                            Joueurs ({players.length}/6)
+                        </h2>
+                        <div className="space-y-3">
+                            {players.map((p) => {
+                                const id = typeof p === 'string' ? p : p.userId;
+                                const isCurrentUser = id === userId;
+                                const isRoomHost = id === hostUserId;
+
+                                return (
+                                    <div
+                                        key={id}
+                                        className={`flex items-center justify-between p-4 rounded-xl transition-all ${isCurrentUser
+                                            ? 'bg-indigo-900/30 border border-indigo-500/50'
+                                            : 'bg-slate-900/50 border border-slate-700/30'
+                                            }`}
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${isCurrentUser
+                                                ? 'bg-indigo-600 text-white'
+                                                : 'bg-slate-700 text-slate-300'
+                                                }`}>
+                                                {id.charAt(0).toUpperCase()}
+                                            </div>
+                                            <span className="text-white font-medium">{id}</span>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            {isCurrentUser && (
+                                                <span className="text-xs bg-indigo-600 text-white px-3 py-1 rounded-full font-medium">
+                                                    Toi
+                                                </span>
+                                            )}
+                                            {isRoomHost && (
+                                                <span className="text-xs bg-purple-600 text-white px-3 py-1 rounded-full font-medium">
+                                                    Hôte
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                            {players.length === 0 && (
+                                <div className="text-center py-12">
+                                    <p className="text-slate-500">Aucun joueur pour le moment...</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Info & Controls Sidebar */}
+                    <div className="space-y-6">
+                        {/* Room Info */}
+                        <div className="bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-3xl p-6">
+                            <h3 className="text-lg font-semibold text-white mb-4">Informations</h3>
+                            <div className="space-y-3">
+                                {hostUserId && (
+                                    <div>
+                                        <p className="text-slate-400 text-sm">Hôte de la room</p>
+                                        <p className="text-white font-medium">{hostUserId}</p>
+                                    </div>
+                                )}
+                                <div>
+                                    <p className="text-slate-400 text-sm">ID de la room</p>
+                                    <p className="text-white font-mono text-xs break-all">{roomId}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Controls (only for host) */}
+                        {isHost && (
+                            <div className="bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-3xl p-6">
+                                <h3 className="text-lg font-semibold text-white mb-4">Contrôles</h3>
+                                <div className="space-y-3">
+                                    <button
+                                        onClick={() => startRound(roomId)}
+                                        className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:shadow-indigo-500/50 hover:scale-[1.02] transition-all"
+                                    >
+                                        Démarrer la partie
+                                    </button>
+                                    <button
+                                        onClick={() => endRound(roomId)}
+                                        className="w-full bg-slate-700 text-white font-semibold py-3 px-6 rounded-xl hover:bg-slate-600 transition-all"
+                                    >
+                                        Terminer le round
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Waiting message for non-hosts */}
+                        {!isHost && (
+                            <div className="bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-3xl p-6">
+                                <div className="text-center">
+                                    <div className="w-12 h-12 bg-slate-700 rounded-full flex items-center justify-center mx-auto mb-3">
+                                        <svg className="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                    </div>
+                                    <p className="text-slate-400 text-sm">
+                                        En attente que l'hôte démarre la partie...
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
             </div>
         </div>
     );
