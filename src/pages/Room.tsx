@@ -1,19 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useSocket } from '../hooks/useSocket';
 import { BackButton } from '../components/shared/BackButton';
 
 export const Room = () => {
     const [searchParams] = useSearchParams();
+    const navigate = useNavigate();
     const roomId = searchParams.get('roomId');
     const userId = searchParams.get('userId');
 
-    const { players, joinRoom, startRound, endRound } = useSocket('http://localhost:3000');
+    // socket hook
+    const { players, joinRoom, startRound, endRound, roomStatus } = useSocket('http://localhost:3000');
     const hasJoinedRef = useRef(false);
 
+    // room details state
     const [roomCode, setRoomCode] = useState<string | null>(null);
     const [hostUserId, setHostUserId] = useState<string | null>(null);
 
+    // check for invalid URL params
+    const isInvalid = !roomId || !userId;
+    const isHost = userId === hostUserId;
+
+    //#region: UseEffects
     useEffect(() => {
         // join the room only once
         if (roomId && userId && !hasJoinedRef.current) {
@@ -37,8 +45,17 @@ export const Room = () => {
             });
     }, [roomId]);
 
-    // if missing params (romId or userId), then show error
-    if (!roomId || !userId) {
+
+    useEffect(() => {
+        // redirect to game page when the host starts the game
+        if (roomStatus === 'playing') {
+            navigate(`/game?roomId=${roomId}&userId=${userId}`);
+        }
+    }, [roomStatus, navigate, roomId, userId]);
+    //#endregion
+
+    // if missing params (roomId or userId), then show error
+    if (isInvalid) {
         return (
             <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-8">
                 <div className="bg-red-900/30 border border-red-500/50 p-6 rounded-xl">
@@ -50,7 +67,6 @@ export const Room = () => {
         );
     }
 
-    const isHost = userId === hostUserId;
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-8">
@@ -150,16 +166,16 @@ export const Room = () => {
                                 <h3 className="text-lg font-semibold text-white mb-4">Contrôles</h3>
                                 <div className="space-y-3">
                                     <button
-                                        onClick={() => startRound(roomId)}
+                                        onClick={() => startRound(userId, roomId)}
                                         className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:shadow-indigo-500/50 hover:scale-[1.02] transition-all"
                                     >
-                                        Démarrer la partie
+                                        Start Game
                                     </button>
                                     <button
                                         onClick={() => endRound(roomId)}
                                         className="w-full bg-slate-700 text-white font-semibold py-3 px-6 rounded-xl hover:bg-slate-600 transition-all"
                                     >
-                                        Terminer le round
+                                        End the Round
                                     </button>
                                 </div>
                             </div>

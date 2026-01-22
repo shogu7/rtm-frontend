@@ -8,18 +8,21 @@ interface Player { userId: string; }
 interface UseSocketReturn {
     getSocket: () => Socket | null;
     players: Player[];
+    roomStatus: 'waiting' | 'playing' | 'finished';
     joinRoom: (userId: string, roomId: string) => void;
-    startRound: (roomId: string) => void;
+    startRound: (userId: string, roomId: string) => void;
     endRound: (roomId: string) => void;
     vote: (roomId: string, userId: string, score: number) => void;
+    roomPhase: 'waiting' | 'startGame' | 'remakeMeme' | 'ended';
 }
-
 
 // hook to manage socket connection and events
 export function useSocket(serverUrl: string): UseSocketReturn {
     // socket reference
     const socketRef = useRef<Socket | null>(null);
     const [players, setPlayers] = useState<Player[]>([]);
+    const [roomStatus, setRoomStatus] = useState<'waiting' | 'playing' | 'finished'>('waiting');
+    const [roomPhase, setRoomPhase] = useState<'waiting' | 'startGame' | 'remakeMeme' | 'ended'>('waiting');
 
     useEffect(() => {
         // deploy socket if not already done
@@ -33,15 +36,21 @@ export function useSocket(serverUrl: string): UseSocketReturn {
             socketRef.current = socket;
 
             //#region: socket event handlers
+
+            // handle connection
             const onConnect = () => {
                 console.log('[socket] connected', socket.id);
             };
 
+            // handle disconnection
             const onDisconnect = (reason: string) => {
                 console.log('[socket] disconnected', reason);
                 setPlayers([]); // clear UI on disconnect
+                setRoomStatus('waiting'); // reset status on disconnect
+                setRoomPhase('waiting'); // reset phase on disconnect
             };
 
+            // handle new player joining
             const onPlayerJoined = (data: { userId: string }) => {
                 console.log('[socket] playerJoined', data.userId);
                 setPlayers(prev => {
@@ -50,9 +59,16 @@ export function useSocket(serverUrl: string): UseSocketReturn {
                 });
             };
 
-            const onRoomData = (data: { players: Player[] }) => {
+            // handle room data updates (players, status, phase)
+            const onRoomData = (data: {
+                players: Player[];
+                status?: 'waiting' | 'playing' | 'finished';
+                phase?: 'waiting' | 'startGame' | 'remakeMeme' | 'ended';
+            }) => {
                 console.log('[socket] roomData', data.players);
                 setPlayers(data.players || []);
+                if (data.status) setRoomStatus(data.status); // update room status
+                if (data.phase) setRoomPhase(data.phase); // update room phase
             };
 
             socket.on('connect', onConnect);
@@ -60,7 +76,7 @@ export function useSocket(serverUrl: string): UseSocketReturn {
             socket.on('playerJoined', onPlayerJoined);
             socket.on('roomData', onRoomData);
 
-            // debug
+            // debug events
             socket.on('errorMessage', (d) => console.warn('[socket] errorMessage', d));
             socket.on('roundStarted', (d) => console.log('[socket] roundStarted', d));
             socket.on('roundEnded', (d) => console.log('[socket] roundEnded', d));
@@ -101,9 +117,9 @@ export function useSocket(serverUrl: string): UseSocketReturn {
         emitWhenConnected('joinRoom', { userId, roomId });
     }, [emitWhenConnected]);
 
-    // action: start a round
-    const startRound = useCallback((roomId: string) => {
-        emitWhenConnected('startRound', roomId);
+    // action: start a round (host only)
+    const startRound = useCallback((userId: string, roomId: string) => {
+        emitWhenConnected('startGame', { userId, roomId }); // emit startGame instead of startRound
     }, [emitWhenConnected]);
 
     // action: end a round
@@ -120,9 +136,11 @@ export function useSocket(serverUrl: string): UseSocketReturn {
     return {
         getSocket: () => socketRef.current,
         players,
+        roomStatus,
         joinRoom,
         startRound,
         endRound,
         vote,
+        roomPhase,
     };
 }
