@@ -119,8 +119,21 @@ export function useSocket(serverUrl: string): UseSocketReturn {
 
     // action: start a round (host only)
     const startRound = useCallback((userId: string, roomId: string) => {
-        emitWhenConnected('startGame', { userId, roomId }); // emit startGame instead of startRound
-    }, [emitWhenConnected]);
+        const s = socketRef.current;
+
+        if (!s || !s.connected) {
+            console.warn('[socket] cannot start game: socket not connected');
+            return;
+        }
+
+        if (roomStatus !== 'waiting') {
+            console.warn('[socket] startGame blocked, roomStatus:', roomStatus);
+            return;
+        }
+
+        console.log('[socket] emit now startGame', { userId, roomId });
+        s.emit('startGame', { userId, roomId });
+    }, [roomStatus]);
 
     // action: end a round
     const endRound = useCallback((roomId: string) => {
