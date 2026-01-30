@@ -1,6 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSocket } from '../../hooks/useSocket';
+
+// import phase components
+import { Waiting } from './phases/Waiting';
+import { StartGame } from './phases/StartGame';
+import { RemakeMeme } from './phases/RemakeMeme';
+import { Ended } from './phases/Ended';
 
 // main Game component
 export const Game = () => {
@@ -8,28 +14,39 @@ export const Game = () => {
     const roomId = searchParams.get('roomId');
     const userId = searchParams.get('userId');
 
+    const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
+
     // socket hook
-    const { players, roomPhase, roomStatus, startRound } = useSocket('http://localhost:3000');
+    const { players, roomPhase, roomStatus, startRound, joinRoom, currentMeme } = useSocket(API_BASE);
 
     // host detection
     const [hostUserId, setHostUserId] = useState<string | null>(null);
     const isHost = userId === hostUserId;
 
+    // join socket room on page load
+    const hasJoinedRef = useRef(false);
+    useEffect(() => {
+        if (roomId && userId && !hasJoinedRef.current) {
+            joinRoom(userId, roomId);
+            hasJoinedRef.current = true;
+        }
+    }, [roomId, userId, joinRoom]);
+
     // fetch room details to get hostUserId
     useEffect(() => {
         if (!roomId) return;
-        fetch(`http://localhost:3000/api/rooms/id/${roomId}`)
+        fetch(`${API_BASE}/api/rooms/id/${roomId}`)
             .then(res => res.json())
             .then(room => setHostUserId(room.hostUserId))
             .catch(() => console.error('Impossible de récupérer la room'));
-    }, [roomId]);
+    }, [roomId, API_BASE]);
 
     // URL validation
     if (!roomId || !userId) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-red-900/30 p-8">
                 <p className="text-red-300">
-                    ⚠️ URL invalide : il faut <code>roomId</code> et <code>userId</code>
+                    ⚠️ Invalid URL: you need <code>roomId</code> and <code>userId</code>
                 </p>
             </div>
         );
@@ -40,59 +57,29 @@ export const Game = () => {
         switch (roomPhase) {
             case 'waiting':
                 return (
-                    <div className="text-center">
-                        <p className="text-slate-400 text-lg">
-                            En attente que l'hôte démarre la partie...
-                        </p>
-                        {isHost && (
-                            <button
-                                onClick={() => startRound(userId, roomId)}
-                                className="mt-4 px-6 py-3 bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition"
-                            >
-                                Démarrer la partie
-                            </button>
-                        )}
-
-                        <p className="text-slate-400 mb-2">Room status: {roomStatus}</p>
-
-                    </div>
+                    <Waiting
+                        roomStatus={roomStatus}
+                        isHost={isHost}
+                        onStart={() => startRound(userId, roomId)}
+                    />
                 );
 
             case 'startGame':
-                return (
-                    <div className="text-center">
-                        <p className="text-white text-2xl font-bold mb-4">Meme du tour ! 🎨</p>
-                        {/* Ici tu peux afficher l'image ou le meme de départ */}
-                        <div className="w-64 h-64 bg-slate-700 mx-auto rounded-xl flex items-center justify-center">
-                            <span className="text-slate-300">[Meme à refaire]</span>
-                        </div>
-                        {isHost && <p className="mt-2 text-slate-400">Phase : startGame</p>}
-                    </div>
-                );
+                return <StartGame isHost={isHost} meme={currentMeme} />;
+
 
             case 'remakeMeme':
                 return (
-                    <div className="text-center">
-                        <p className="text-white text-2xl font-bold mb-4">Remake ton meme ! 🖌️</p>
-                        {/* meme placeholder */}
-                        <div className="w-64 h-64 bg-slate-700 mx-auto rounded-xl flex items-center justify-center">
-                            <span className="text-slate-300">[Zone de création]</span>
-                        </div>
-                        {isHost && <p className="mt-2 text-slate-400">Phase : remakeMeme</p>}
-                    </div>
+                    <RemakeMeme
+                        roomId={roomId}
+                        userId={userId}
+                        players={players}
+                        isHost={isHost}
+                    />
                 );
 
             case 'ended':
-                return (
-                    <div className="text-center">
-                        <p className="text-white text-2xl font-bold mb-4">La partie est terminée ! 🎉</p>
-                        <ul className="mt-4 space-y-2">
-                            {players.map(p => (
-                                <li key={p.userId} className="text-slate-200">{p.userId}</li>
-                            ))}
-                        </ul>
-                    </div>
-                );
+                return <Ended players={players} />;
 
             default:
                 return <p>Chargement...</p>;

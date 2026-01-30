@@ -9,8 +9,10 @@ export const Room = () => {
     const roomId = searchParams.get('roomId');
     const userId = searchParams.get('userId');
 
+    const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
+
     // socket hook
-    const { players, joinRoom, startRound, endRound, roomStatus } = useSocket('http://localhost:3000');
+    const { players, joinRoom, startRound, endRound, roomStatus } = useSocket(API_BASE);
     const hasJoinedRef = useRef(false);
 
     // room details state
@@ -34,7 +36,7 @@ export const Room = () => {
         // fetch room details (code, host) for display
         if (!roomId) return;
 
-        fetch(`http://localhost:3000/api/rooms/id/${roomId}`)
+        fetch(`${API_BASE}/api/rooms/id/${roomId}`)
             .then(res => res.json())
             .then(room => {
                 setRoomCode(room.roomCode);
@@ -43,7 +45,7 @@ export const Room = () => {
             .catch(() => {
                 console.error('Impossible de récupérer la room');
             });
-    }, [roomId]);
+    }, [API_BASE, roomId]);
 
 
     useEffect(() => {
@@ -60,7 +62,7 @@ export const Room = () => {
             <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-8">
                 <div className="bg-red-900/30 border border-red-500/50 p-6 rounded-xl">
                     <p className="text-red-300 font-medium">
-                        ⚠️ URL invalide : il faut <code className="bg-slate-900 px-2 py-1 rounded">roomId</code> et <code className="bg-slate-900 px-2 py-1 rounded">userId</code> dans l'URL
+                        ⚠️ Invalid URL: you need <code className="bg-slate-900 px-2 py-1 rounded">roomId</code> and <code className="bg-slate-900 px-2 py-1 rounded">userId</code> in the URL
                     </p>
                 </div>
             </div>
@@ -79,11 +81,11 @@ export const Room = () => {
                 {/* Header Section */}
                 <div className="text-center mb-12">
                     <h1 className="text-5xl font-bold text-white mb-4 tracking-tight">
-                        Room en attente
+                        Waiting Room
                     </h1>
                     {roomCode && (
                         <div className="inline-block bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-2xl px-8 py-4">
-                            <p className="text-slate-400 text-sm mb-1">Code de la room</p>
+                            <p className="text-slate-400 text-sm mb-1">Room ID</p>
                             <p className="text-4xl font-bold text-white tracking-widest">{roomCode}</p>
                         </div>
                     )}
@@ -121,12 +123,12 @@ export const Room = () => {
                                         <div className="flex items-center gap-2">
                                             {isCurrentUser && (
                                                 <span className="text-xs bg-indigo-600 text-white px-3 py-1 rounded-full font-medium">
-                                                    Toi
+                                                    You
                                                 </span>
                                             )}
                                             {isRoomHost && (
                                                 <span className="text-xs bg-purple-600 text-white px-3 py-1 rounded-full font-medium">
-                                                    Hôte
+                                                    Host
                                                 </span>
                                             )}
                                         </div>
@@ -149,12 +151,12 @@ export const Room = () => {
                             <div className="space-y-3">
                                 {hostUserId && (
                                     <div>
-                                        <p className="text-slate-400 text-sm">Hôte de la room</p>
+                                        <p className="text-slate-400 text-sm">Host of the room</p>
                                         <p className="text-white font-medium">{hostUserId}</p>
                                     </div>
                                 )}
                                 <div>
-                                    <p className="text-slate-400 text-sm">ID de la room</p>
+                                    <p className="text-slate-400 text-sm">ID of the room</p>
                                     <p className="text-white font-mono text-xs break-all">{roomId}</p>
                                 </div>
                             </div>
@@ -163,7 +165,7 @@ export const Room = () => {
                         {/* Controls (only for host) */}
                         {isHost && (
                             <div className="bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-3xl p-6">
-                                <h3 className="text-lg font-semibold text-white mb-4">Contrôles</h3>
+                                <h3 className="text-lg font-semibold text-white mb-4">Controls</h3>
                                 <div className="space-y-3">
                                     <button
                                         onClick={() => startRound(userId, roomId)}
@@ -191,7 +193,7 @@ export const Room = () => {
                                         </svg>
                                     </div>
                                     <p className="text-slate-400 text-sm">
-                                        En attente que l'hôte démarre la partie...
+                                        Waiting for the host to start the game...
                                     </p>
                                 </div>
                             </div>
